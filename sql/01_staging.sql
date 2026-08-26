@@ -1,0 +1,28 @@
+-- Layer 1: conform to post grain. One row per post, engagement normalized.
+-- Adapt the FROM clause to your own source tables.
+CREATE OR REPLACE VIEW SOCIAL_DE_DEMO.TIKTOK.STG_TIKTOK_POSTS
+COMMENT = 'Layer 1 - conformed grain: one row per TikTok post, engagement normalized.'
+AS
+SELECT
+    ci.OBJECT_ID                              AS POST_ID,
+    ci.AUTHOR_ID,
+    a.DISPLAY_NAME                            AS AUTHOR_NAME,
+    ci.PUBLISHED_AT,
+    DATE_TRUNC('week', ci.PUBLISHED_AT)::DATE AS PUBLISHED_WEEK,
+    ci.URL,
+    tp.IS_AD,
+    tp.VIDEO_DURATION,
+    COALESCE(tp.VIEWS_CT,0)                   AS VIEWS,
+    COALESCE(tp.LIKES_CT,0)                   AS LIKES,
+    COALESCE(tp.COMMENTS_CT,0)                AS COMMENTS,
+    COALESCE(tp.SHARES_CT,0)                  AS SHARES,
+    COALESCE(tp.LIKES_CT,0)+COALESCE(tp.COMMENTS_CT,0)+COALESCE(tp.SHARES_CT,0) AS ENGAGEMENTS,
+    DIV0(COALESCE(tp.LIKES_CT,0)+COALESCE(tp.COMMENTS_CT,0)+COALESCE(tp.SHARES_CT,0),
+         NULLIF(tp.VIEWS_CT,0))               AS ENGAGEMENT_RATE,
+    ct.TEXT_VALUE                             AS CAPTION
+FROM MENU_HACKING_TREND_INTELLIGENCE.MENU_HACKING.CONTENT_ITEMS ci
+JOIN MENU_HACKING_TREND_INTELLIGENCE.MENU_HACKING.TIKTOK_POSTS tp ON tp.OBJECT_ID = ci.OBJECT_ID
+LEFT JOIN MENU_HACKING_TREND_INTELLIGENCE.MENU_HACKING.AUTHORS a  ON a.AUTHOR_ID = ci.AUTHOR_ID
+LEFT JOIN MENU_HACKING_TREND_INTELLIGENCE.MENU_HACKING.CONTENT_TEXT ct
+       ON ct.OBJECT_ID = ci.OBJECT_ID AND ct.TEXT_TYPE = 'body'
+WHERE LOWER(ci.PLATFORM) = 'tiktok';
